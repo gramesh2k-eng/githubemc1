@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Save Form Entries to CSV</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 32px 16px;
+        background: #f1f5f2;
+        color: #23352c;
+        font-family: Arial, sans-serif;
+      }
+      main {
+        max-width: 500px;
+        margin: 24px auto;
+        padding: 28px;
+        border-radius: 12px;
+        background: white;
+      }
+      label {
+        display: block;
+        margin: 14px 0 5px;
+        font-weight: bold;
+      }
+      input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 10px;
+        font: inherit;
+      }
+      button {
+        margin: 16px 8px 0 0;
+        padding: 11px 14px;
+        border: 0;
+        border-radius: 6px;
+        background: #28704e;
+        color: white;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #9aa79e;
+        cursor: not-allowed;
+      }
+      #file-status,
+      #status {
+        min-height: 1.5em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Save form entries</h1>
+      <p>Choose or create a CSV file. Each saved form is added to that file.</p>
+      <p>
+        This example stores data on your device, not on a website. Choose the
+        same CSV again if you reopen this page.
+      </p>
+      <button id="choose-file" type="button">Choose or create CSV</button>
+      <p id="file-status" aria-live="polite">No CSV file selected yet.</p>
+      <form id="profile-form">
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" required />
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required />
+        <label for="age">Age</label>
+        <input id="age" name="age" type="number" min="1" max="120" required />
+        <label for="city">City</label>
+        <input id="city" name="city" type="text" required />
+        <label for="hobby">Favorite hobby</label>
+        <input id="hobby" name="hobby" type="text" required />
+        <button id="save-entry" type="submit" disabled>Save this entry</button>
+      </form>
+      <button id="download-all" type="button" disabled>
+        Download all entries
+      </button>
+      <p id="status" aria-live="polite">
+        Use made-up details while practicing.
+      </p>
+    </main>
+    <script>
+      const form = document.querySelector("#profile-form");
+      const chooseFileButton = document.querySelector("#choose-file");
+      const saveButton = document.querySelector("#save-entry");
+      const downloadButton = document.querySelector("#download-all");
+      const fileStatus = document.querySelector("#file-status");
+      const status = document.querySelector("#status");
+      const fieldNames = ["name", "email", "age", "city", "hobby"];
+      const headings = ["Name", "Email", "Age", "City", "Favorite hobby"];
+      const headerRow = headings.map(toCsvCell).join(",");
+      let csvFileHandle = null;
+
+      chooseFileButton.addEventListener("click", async function () {
+        if (!window.showSaveFilePicker) {
+          fileStatus.textContent =
+            "Direct file saving needs a recent Chrome or Edge browser.";
+          return;
+        }
+
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: "form-entries.csv",
+            types: [
+              { description: "CSV file", accept: { "text/csv": [".csv"] } },
+            ],
+          });
+          const file = await handle.getFile();
+
+          if (file.size === 0) {
+            const writer = await handle.createWritable();
+            await writer.write("\uFEFF" + headerRow + "\r\n");
+            await writer.close();
+          } else {
+            const firstText = await file
+              .slice(0, Math.min(file.size, 4096))
+              .text();
+            const firstLine = firstText
+              .split(/\r?\n/, 1)[0]
+              .replace(/^\uFEFF/, "");
+            if (firstLine !== headerRow) {
+              throw new Error(
+                "Choose an empty CSV or one created by this form.",
+              );
+            }
+          }
+
+          csvFileHandle = handle;
+          saveButton.disabled = false;
+          downloadButton.disabled = false;
+          fileStatus.textContent =
+            "CSV selected. New entries will be added to it.";
+        } catch (error) {
+          if (error.name === "AbortError") {
+            fileStatus.textContent = "File selection cancelled.";
+          } else {
+            console.error("Could not select the CSV file.", error);
+            fileStatus.textContent =
+              error.message || "Could not select the CSV file.";
+          }
+        }
+      });
+
+      form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        const formData = new FormData(form);
+        const values = fieldNames.map((field) => String(formData.get(field)));
+        const row = values.map(toCsvCell).join(",");
+
+        try {
+          const file = await csvFileHandle.getFile();
+          const lastCharacters = file.size
+            ? await file.slice(Math.max(0, file.size - 2)).text()
+            : "";
+          const lineBreak =
+            file.size && !lastCharacters.endsWith("\n") ? "\r\n" : "";
+          const writer = await csvFileHandle.createWritable({
+            keepExistingData: true,
+          });
+          await writer.seek(file.size);
+          await writer.write(lineBreak + row + "\r\n");
+          await writer.close();
+          form.reset();
+          status.textContent = "Entry saved to the CSV file.";
+        } catch (error) {
+          console.error("Could not save the form entry.", error);
+          status.textContent =
+            "Could not save the entry. Check file access and try again.";
+        }
+      });
+
+      downloadButton.addEventListener("click", async function () {
+        try {
+          const file = await csvFileHandle.getFile();
+          const url = URL.createObjectURL(file);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "form-entries.csv";
+          link.click();
+          setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 1000);
+          status.textContent = "Downloaded a copy of all entries.";
+        } catch (error) {
+          console.error("Could not download the CSV file.", error);
+          status.textContent =
+            "Could not download the CSV file. Check file access and try again.";
+        }
+      });
+
+      function toCsvCell(value) {
+        const safeValue = /^[\t\r\n ]*[=+\-@]/.test(value)
+          ? "'" + value
+          : value;
+        return '"' + safeValue.replaceAll('"', '""') + '"';
+      }
+    </script>
+  </body>
+</html>

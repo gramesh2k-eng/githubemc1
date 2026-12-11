@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My First Form</title>
+  <style>
+    body { margin: 0; padding: 32px 16px; background: #f1f5f2; color: #23352c; font-family: Arial, sans-serif; }
+    main { max-width: 480px; margin: 24px auto; padding: 28px; border-radius: 12px; background: white; }
+    label { display: block; margin: 14px 0 5px; font-weight: bold; }
+    input { box-sizing: border-box; width: 100%; padding: 10px; font: inherit; }
+    button { margin-top: 20px; padding: 11px 16px; border: 0; border-radius: 6px; background: #28704e; color: white; font: inherit; cursor: pointer; }
+    #status { min-height: 1.5em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>My first form</h1>
+    <p>Fill in these five fields, then download your answers as a CSV file.</p>
+    <form id="profile-form">
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text" required>
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" required>
+      <label for="age">Age</label>
+      <input id="age" name="age" type="number" min="1" max="120" required>
+      <label for="city">City</label>
+      <input id="city" name="city" type="text" required>
+      <label for="hobby">Favorite hobby</label>
+      <input id="hobby" name="hobby" type="text" required>
+      <button type="submit">Download CSV</button>
+    </form>
+    <p id="status" aria-live="polite">Practice with made-up details. Nothing is sent to a website.</p>
+  </main>
+  <script>
+    const form = document.querySelector("#profile-form");
+    const status = document.querySelector("#status");
+
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      const formData = new FormData(form);
+      const fields = ["name", "email", "age", "city", "hobby"];
+      const headings = ["Name", "Email", "Age", "City", "Favorite hobby"];
+      const values = fields.map((field) => String(formData.get(field)));
+      const rows = [headings, values];
+      const csv = rows
+        .map((row) => row.map(toCsvCell).join(","))
+        .join("\r\n");
+      const file = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(file);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = url;
+      downloadLink.download = "my-form-data.csv";
+      downloadLink.click();
+      setTimeout(function () {
+        URL.revokeObjectURL(url);
+      }, 1000);
+      status.textContent = "Your CSV file has been downloaded.";
+    });
+
+    function toCsvCell(value) {
+      const safeValue = /^[\t\r\n ]*[=+\-@]/.test(value) ? "'" + value : value;
+      return '"' + safeValue.replaceAll('"', '""') + '"';
+    }
+  </script>
+</body>
+</html>

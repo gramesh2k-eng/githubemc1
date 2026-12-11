@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Learning Page</title>
+  <style>
+    body { margin: 0; padding: 40px 20px; background: #98c1f0; color: #3e5dfa; font-family: Arial, sans-serif; }
+    main { max-width: 600px; margin: 30px auto; padding: 32px; border-radius: 16px; background: white; }
+    h1 { color: #12bbd8; }
+    li { margin: 10px 0; }
+    .message-highlight { color: hsl(302, 82%, 56%); font-weight: bold; }
+    button { padding: 12px 18px; border: 0; border-radius: 8px; background: #28704e; color: white; cursor: pointer; }
+    button:hover { background: #1d543a; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>My little corner of the web</h1>
+    <p>I'm learning to build websites with VS Code.</p>
+    <h2>Things I enjoy</h2>
+    <ul><li>Listening to music</li><li>Learning new things</li><li>Making this page!</li></ul>
+    <button id="click-button">Click for a message</button>
+    <p id="message">Your message will appear here.</p>
+    <p>Next goal: learn how to save my work with GitHub.</p>
+  </main>
+  <script>
+    const button = document.querySelector("#click-button");
+    const message = document.querySelector("#message");
+    button.addEventListener
+    (
+        "click", function () 
+        {
+      message.textContent = "Nice work! You made this page interactive.";
+        message.classList.add("message-highlight");
+        }
+    );
+  </script>
+</body>
+</html>
